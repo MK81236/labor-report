@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>報工數小工具</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 580px;
+      margin: 16px auto;
+      padding: 0 14px 40px;
+      color: #111827;
+      background: #f9fafb;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    h2 { margin: 0 0 10px; font-size: 20px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-top: 12px; }
+    .date-row { display: flex; gap: 8px; align-items: center; }
+    input, select, textarea, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      font-size: 16px;
+      margin-top: 5px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #fff;
+    }
+    input[type="date"] { min-height: 44px; cursor: pointer; }
+    .mini-btn {
+      width: auto;
+      padding: 10px 14px;
+      font-size: 14px;
+      background: #f3f4f6;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; min-height: 10px; }
+    .chip {
+      width: auto;
+      padding: 8px 14px;
+      font-size: 15px;
+      border: 1px solid #9ca3af;
+      background: #fff;
+      color: #111827;
+      border-radius: 999px;
+      cursor: pointer;
+      margin-top: 0;
+    }
+    .chip.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .worker-header {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 6px;
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 8px;
+      padding: 0 2px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 6px;
+      margin-top: 6px;
+      align-items: center;
+    }
+    .row input { margin-top: 0; padding: 9px 8px; font-size: 15px; }
+    .row .del {
+      width: auto;
+      padding: 9px 10px;
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fecaca;
+      cursor: pointer;
+      margin-top: 0;
+    }
+    pre {
+      background: #111827;
+      color: #f9fafb;
+      padding: 14px;
+      white-space: pre-wrap;
+      border-radius: 10px;
+      font-size: 15px;
+      line-height: 1.5;
+      margin-top: 6px;
+      min-height: 120px;
+    }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .copy-btn { background: #16a34a; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+    .wa-btn { background: #0f766e; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+    .add-btn { background: #f3f4f6; font-weight: 600; cursor: pointer; }
+    .status { margin-top: 10px; font-size: 14px; font-weight: 600; color: #16a34a; min-height: 20px; }
+    .err { color: #dc2626; }
+    .hint { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>報工數小工具</h2>
+
+    <label for="workDate">開工日期（月曆揀日）</label>
+    <div class="date-row">
+      <input id="workDate" type="date" />
+      <button class="mini-btn" type="button" id="todayBtn">今日</button>
+    </div>
+
+    <label>常用判頭／公司（點一下填入／取消）</label>
+    <div id="contractorQuickList" class="chips"></div>
+
+    <label for="contractor">判頭／公司</label>
+    <input id="contractor" value="" placeholder="請輸入或點選上方判頭／公司" />
+
+    <label for="trade">工種</label>
+    <select id="trade">
+      <option value="消防水" selected>消防水</option>
+      <option value="消防電">消防電</option>
+      <option value="直屬">直屬</option>
+    </select>
+
+    <label for="site">地盤／工程</label>
+    <input id="site" value="屯門稔灣地盤" />
+
+    <label>常用工作位置（點一下填入）</label>
+    <div id="locationQuickList" class="chips"></div>
+
+    <label for="workContent">工作位置及內容</label>
+    <textarea id="workContent" rows="2" placeholder="請輸入工作位置及內容"></textarea>
+
+    <label>常用工人（點一下加入／移除）</label>
+    <div id="quickList" class="chips"></div>
+    <div class="hint">修改 <code>PRESET_CONTRACTORS</code>、<code>PRESET_LOCATIONS</code> 或 <code>PRESET_WORKERS</code> 即可更新預設清單。</div>
+
+    <label>已選工人明細</label>
+    <div class="worker-header">
+      <span>姓名</span>
+      <span>正班工數</span>
+      <span>OT 小時</span>
+      <span></span>
+    </div>
+    <div id="workers"></div>
+    <button class="add-btn" type="button" id="addWorkerBtn">+ 手動加工人</button>
+
+    <label>輸出預覽（已鎖死格式）</label>
+    <pre id="output"></pre>
+
+    <div class="actions">
+      <button class="copy-btn" type="button" id="copyBtn">一鍵複製</button>
+      <button class="wa-btn" type="button" id="waBtn">傳去 WhatsApp</button>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const statusEl = document.getElementById('status');
+      try {
+        const PRESET_CONTRACTORS = ['李偉雄', '黃春龍'];
+        const PRESET_LOCATIONS = [
+          '132變電站', 'B9 O&M', 'B10 CC', 'B10 SMO',
+          '東台 ER1', '東台 ER2', '東台 ER3', '東台 ER4',
+          '東台 ER5', '東台 ER6', '東台 EB', '東台 FB'
+        ];
+        const PRESET_WORKERS = [
+          '江遠明', '鐘文強', '黃飛龍', '李永葵',
+          '朱啟明', '黃德權', '黃春龍', '李偉雄', '王康棟'
+        ];
+
+        const contractorQuickListEl = document.getElementById('contractorQuickList');
+        const contractorInputEl = document.getElementById('contractor');
+        const locationQuickListEl = document.getElementById('locationQuickList');
+        const workContentEl = document.getElementById('workContent');
+        const quickListEl = document.getElementById('quickList');
+        const workersEl = document.getElementById('workers');
+        const outputEl = document.getElementById('output');
+        const workDateEl = document.getElementById('workDate');
+
+        function toDMY(iso) {
+          if (!iso) return '';
+          const [y, m, d] = iso.split('-');
+          return `${d}-${m}-${y}`;
+        }
+
+        function setToday() {
+          const now = new Date();
+          const y = now.getFullYear();
+          const m = String(now.getMonth() + 1).padStart(2, '0');
+          const d = String(now.getDate()).padStart(2, '0');
+          workDateEl.value = `${y}-${m}-${d}`;
+          render();
+        }
+
+        function getWorkers() {
+          return [...workersEl.querySelectorAll('.row')]
+            .map(row => ({
+              name: row.querySelector('.name').value.trim(),
+              days: row.querySelector('.days').value.trim() || '0',
+              ot: row.querySelector('.ot').value.trim() || '0'
+            }))
+            .filter(w => w.name);
+        }
+
+        function syncContractorChips() {
+          const current = contractorInputEl.value.trim();
+          [...contractorQuickListEl.querySelectorAll('.chip')].forEach(chip => {
+            chip.classList.toggle('active', chip.dataset.contractor === current);
+          });
+        }
+
+        function syncWorkerChips() {
+          const selected = new Set(getWorkers().map(w => w.name));
+          [...quickListEl.querySelectorAll('.chip')].forEach(chip => {
+            chip.classList.toggle('active', selected.has(chip.dataset.name));
+          });
+        }
+
+        function addWorkerRow(name = '', days = '1', ot = '0') {
+          const row = document.createElement('div');
+          row.className = 'row';
+          row.innerHTML = `
+            <input class="name" placeholder="姓名" />
+            <input class="days" type="number" step="0.5" min="0" placeholder="工數" />
+            <input class="ot" type="number" step="0.5" min="0" placeholder="OT" />
+            <button class="del" type="button">刪</button>
+          `;
+          const nameInput = row.querySelector('.name');
+          const daysInput = row.querySelector('.days');
+          const otInput = row.querySelector('.ot');
+          nameInput.value = name;
+          daysInput.value = days;
+          otInput.value = ot;
+
+          [nameInput, daysInput, otInput].forEach(el => el.addEventListener('input', render));
+          row.querySelector('.del').addEventListener('click', () => {
+            row.remove();
+            render();
+          });
+
+          workersEl.appendChild(row);
+          render();
+        }
+
+        function togglePresetWorker(name) {
+          const existing = [...workersEl.querySelectorAll('.row')].find(
+            row => row.querySelector('.name').value.trim() === name
+          );
+          if (existing) {
+            existing.remove();
+            render();
+          } else {
+            addWorkerRow(name, '1', '0');
+          }
+        }
+
+        function appendLocation(loc) {
+          const current = workContentEl.value.trim();
+          if (!current) {
+            workContentEl.value = loc;
+          } else if (!current.includes(loc)) {
+            workContentEl.value = `${current} ${loc}`;
+          }
+          render();
+        }
+
+        function buildFormat() {
+          const dateStr = toDMY(workDateEl.value);
+          const contractor = contractorInputEl.value.trim();
+          const trade = document.getElementById('trade').value.trim();
+          const site = document.getElementById('site').value.trim();
+          const workContent = workContentEl.value.trim();
+          const workers = getWorkers();
+
+          return [
+            `開工日期：${dateStr}`,
+            `判頭／公司：${contractor}`,
+            `工種：${trade}`,
+            `地盤／工程：${site}`,
+            workContent ? `工作位置及內容：${workContent}` : '工作位置及內容：',
+            '姓名｜正班工數｜OT 小時',
+            ...workers.map(w => `${w.name}｜${w.days} 工｜${w.ot}小時`)
+          ].join('\n');
+        }
+
+        function render() {
+          outputEl.textContent = buildFormat();
+          syncContractorChips();
+          syncWorkerChips();
+        }
+
+        PRESET_CONTRACTORS.forEach(name => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'chip';
+          chip.dataset.contractor = name;
+          chip.textContent = name;
+          chip.addEventListener('click', () => {
+            contractorInputEl.value = contractorInputEl.value.trim() === name ? '' : name;
+            render();
+          });
+          contractorQuickListEl.appendChild(chip);
+        });
+
+        PRESET_LOCATIONS.forEach(loc => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'chip';
+          chip.textContent = loc;
+          chip.addEventListener('click', () => appendLocation(loc));
+          locationQuickListEl.appendChild(chip);
+        });
+
+        PRESET_WORKERS.forEach(name => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'chip';
+          chip.dataset.name = name;
+          chip.textContent = name;
+          chip.addEventListener('click', () => togglePresetWorker(name));
+          quickListEl.appendChild(chip);
+        });
+
+        document.getElementById('todayBtn').addEventListener('click', setToday);
+        document.getElementById('addWorkerBtn').addEventListener('click', () => addWorkerRow('', '1', '0'));
+        document.getElementById('copyBtn').addEventListener('click', () => {
+          const text = buildFormat();
+          navigator.clipboard.writeText(text).then(() => {
+            statusEl.className = 'status';
+            statusEl.textContent = '已複製固定格式報工文字。';
+          }).catch(() => {
+            statusEl.className = 'status err';
+            statusEl.textContent = '複製失敗，請手動長按上方預覽複製。';
+          });
+        });
+        document.getElementById('waBtn').addEventListener('click', () => {
+          window.open(`https://wa.me/?text=${encodeURIComponent(buildFormat())}`, '_blank');
+        });
+
+        ['workDate', 'contractor', 'trade', 'site', 'workContent'].forEach(id => {
+          const el = document.getElementById(id);
+          el.addEventListener('input', render);
+          el.addEventListener('change', render);
+        });
+
+        setToday();
+        render();
+      } catch (err) {
+        statusEl.className = 'status err';
+        statusEl.textContent = `腳本錯誤：${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
